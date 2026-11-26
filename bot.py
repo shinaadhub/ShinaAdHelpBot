@@ -147,7 +147,7 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     """/start command: Welcome message and main menu."""
     user = update.effective_user
     register_user(user)
-    
+
     welcome_text = (
         f"👋 Hello {user.first_name}!\n\n"
         "Welcome to **ShinaAdHub** – Your Partner in Digital Advertising & Growth.\n\n"
@@ -155,7 +155,7 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         "social media management, and digital marketing solutions.\n\n"
         "Please select an option below to learn more:"
     )
-    
+
     await update.message.reply_text(
         welcome_text,
         reply_markup=get_main_menu_keyboard(),
@@ -168,7 +168,7 @@ async def admin_panel(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
     if user_id != ADMIN_ID:
         await update.message.reply_text("⛔ Unauthorized. This command is for admins only.")
         return
-    
+
     total_users = get_total_users()
     text = (
         "🛠 **Admin Panel**\n\n"
@@ -190,19 +190,19 @@ async def broadcast(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     if user_id != ADMIN_ID:
         await update.message.reply_text("⛔ Unauthorized.")
         return
-    
+
     if not context.args:
         await update.message.reply_text("Usage: `/broadcast Your announcement text here`", parse_mode="Markdown")
         return
-    
+
     message_text = " ".join(context.args)
     all_users = get_all_user_ids()
-    
+
     success_count = 0
     fail_count = 0
-    
+
     await update.message.reply_text(f"🚀 Broadcasting to {len(all_users)} users...")
-    
+
     for uid in all_users:
         try:
             await context.bot.send_message(
@@ -214,7 +214,7 @@ async def broadcast(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         except Exception as e:
             logger.error(f"Failed to send broadcast to {uid}: {e}")
             fail_count += 1
-    
+
     await update.message.reply_text(
         f"✅ Broadcast complete.\nSuccessful: {success_count}\nFailed: {fail_count}"
     )
@@ -225,17 +225,17 @@ async def admin_reply(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
     if user_id != ADMIN_ID:
         await update.message.reply_text("⛔ Unauthorized.")
         return
-    
+
     if len(context.args) < 2:
         await update.message.reply_text(
             "Usage:\n`/reply 123456789 Hello there`\n`/reply @username Hello there`",
             parse_mode="Markdown"
         )
         return
-    
+
     target_identifier = context.args[0]
     reply_text = " ".join(context.args[1:])
-    
+
     # Determine target user ID
     target_id = None
     if target_identifier.startswith("@"):
@@ -249,7 +249,7 @@ async def admin_reply(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
         except ValueError:
             await update.message.reply_text("❌ Invalid user ID. Please provide a numeric ID or @username.")
             return
-    
+
     try:
         await context.bot.send_message(
             chat_id=target_id,
@@ -263,19 +263,30 @@ async def admin_reply(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
 # --- Callback Query Handlers (Menu Navigation) ---
 
 async def handle_menu_callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    """Handle all inline keyboard button presses for navigation."""
+    """Handle all inline keyboard button presses for navigation.
+
+    Each tap sends a NEW message (instead of editing the old one), so the
+    user's chat history is preserved and they can scroll up to review all
+    previous queries and replies.
+    """
     query = update.callback_query
-    await query.answer()
-    
+    await query.answer()  # dismiss the loading spinner on the button
+
     data = query.data
-    
+    chat_id = query.message.chat_id
+
     if data == "main_menu":
         text = (
-            f"👋 Welcome back to **ShinaAdHub**!\n\n"
+            "👋 Welcome back to **ShinaAdHub**!\n\n"
             "Please select an option below:"
         )
-        await query.edit_message_text(text, reply_markup=get_main_menu_keyboard(), parse_mode="Markdown")
-        
+        await context.bot.send_message(
+            chat_id=chat_id,
+            text=text,
+            reply_markup=get_main_menu_keyboard(),
+            parse_mode="Markdown"
+        )
+
     elif data == "services":
         text = (
             "📢 **Our Services**\n\n"
@@ -286,8 +297,13 @@ async def handle_menu_callbacks(update: Update, context: ContextTypes.DEFAULT_TY
             "4️⃣ **Growth Strategy** – Data-driven plans to scale your business.\n\n"
             "Interested? Contact support to discuss your needs!"
         )
-        await query.edit_message_text(text, reply_markup=get_back_keyboard(), parse_mode="Markdown")
-        
+        await context.bot.send_message(
+            chat_id=chat_id,
+            text=text,
+            reply_markup=get_back_keyboard(),
+            parse_mode="Markdown"
+        )
+
     elif data == "about":
         text = (
             "ℹ️ **About ShinaAdHub**\n\n"
@@ -298,8 +314,13 @@ async def handle_menu_callbacks(update: Update, context: ContextTypes.DEFAULT_TY
             "With years of experience in the digital space, we've helped dozens of brands "
             "achieve measurable results."
         )
-        await query.edit_message_text(text, reply_markup=get_back_keyboard(), parse_mode="Markdown")
-        
+        await context.bot.send_message(
+            chat_id=chat_id,
+            text=text,
+            reply_markup=get_back_keyboard(),
+            parse_mode="Markdown"
+        )
+
     elif data == "pricing":
         text = (
             "💰 **Pricing & Packages**\n\n"
@@ -309,8 +330,13 @@ async def handle_menu_callbacks(update: Update, context: ContextTypes.DEFAULT_TY
             "🔹 **Enterprise** – Custom Pricing: Full-service digital marketing.\n\n"
             "📌 *Note: Prices are indicative. Contact us for a custom quote tailored to your business.*"
         )
-        await query.edit_message_text(text, reply_markup=get_back_keyboard(), parse_mode="Markdown")
-        
+        await context.bot.send_message(
+            chat_id=chat_id,
+            text=text,
+            reply_markup=get_back_keyboard(),
+            parse_mode="Markdown"
+        )
+
     elif data == "social":
         text = (
             "📱 **Connect With Us**\n\n"
@@ -321,8 +347,13 @@ async def handle_menu_callbacks(update: Update, context: ContextTypes.DEFAULT_TY
             "• Facebook: /shinaadhub\n\n"
             "We post valuable content weekly!"
         )
-        await query.edit_message_text(text, reply_markup=get_back_keyboard(), parse_mode="Markdown")
-        
+        await context.bot.send_message(
+            chat_id=chat_id,
+            text=text,
+            reply_markup=get_back_keyboard(),
+            parse_mode="Markdown"
+        )
+
     elif data == "faqs":
         text = (
             "❓ **Frequently Asked Questions**\n\n"
@@ -336,8 +367,13 @@ async def handle_menu_callbacks(update: Update, context: ContextTypes.DEFAULT_TY
             "A: Absolutely! Our Starter package is designed for small budgets.\n\n"
             "Still have questions? Tap **Contact Support** below."
         )
-        await query.edit_message_text(text, reply_markup=get_back_keyboard(), parse_mode="Markdown")
-        
+        await context.bot.send_message(
+            chat_id=chat_id,
+            text=text,
+            reply_markup=get_back_keyboard(),
+            parse_mode="Markdown"
+        )
+
     elif data == "how_it_works":
         text = (
             "📋 **How It Works**\n\n"
@@ -349,15 +385,25 @@ async def handle_menu_callbacks(update: Update, context: ContextTypes.DEFAULT_TY
             "5️⃣ **Report** – You receive regular performance updates.\n\n"
             "Ready to begin? Tap **Contact Support** to start the conversation."
         )
-        await query.edit_message_text(text, reply_markup=get_back_keyboard(), parse_mode="Markdown")
-        
+        await context.bot.send_message(
+            chat_id=chat_id,
+            text=text,
+            reply_markup=get_back_keyboard(),
+            parse_mode="Markdown"
+        )
+
     elif data == "contact_support":
         text = (
             "🎧 **Contact Support**\n\n"
             "Please type your message below. Our team will get back to you as soon as possible.\n\n"
             "**Tip:** Be as detailed as possible so we can assist you faster."
         )
-        await query.edit_message_text(text, reply_markup=get_back_keyboard(), parse_mode="Markdown")
+        await context.bot.send_message(
+            chat_id=chat_id,
+            text=text,
+            reply_markup=get_back_keyboard(),
+            parse_mode="Markdown"
+        )
         # Set a flag in user_data to indicate support mode is active
         context.user_data['awaiting_support'] = True
 
@@ -367,18 +413,18 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
     """Handle incoming text messages. Routes support messages to admin."""
     user = update.effective_user
     text = update.message.text
-    
+
     # Check if user is in support mode
     if context.user_data.get('awaiting_support'):
         # Save context to DB
         save_ticket_context(user.id, text)
-        
+
         # Notify user
         await update.message.reply_text(
             "✅ Your message has been sent to our support team. We will reply to you here shortly.",
             reply_markup=get_back_keyboard()
         )
-        
+
         # Notify Admin
         admin_notification = (
             f"📩 **New Support Inquiry**\n\n"
@@ -388,7 +434,7 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
             f"**Message:**\n{text}\n\n"
             f"To reply, use:\n`/reply {user.id} Your reply message`"
         )
-        
+
         try:
             await context.bot.send_message(
                 chat_id=ADMIN_ID,
@@ -397,10 +443,10 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
             )
         except Exception as e:
             logger.error(f"Failed to notify admin: {e}")
-        
+
         # Clear support mode
         context.user_data['awaiting_support'] = False
-        
+
     else:
         # Default fallback for unrecognized text
         await update.message.reply_text(
@@ -415,25 +461,25 @@ def main() -> None:
     # Initialize database
     init_db()
     logger.info("Database initialized.")
-    
+
     # Build application
     application = Application.builder().token(BOT_TOKEN).build()
-    
+
     # --- Register Handlers ---
-    
+
     # Commands
     application.add_handler(CommandHandler("start", start))
     application.add_handler(CommandHandler("admin", admin_panel))
     application.add_handler(CommandHandler("stats", admin_panel))  # Alias
     application.add_handler(CommandHandler("broadcast", broadcast))
     application.add_handler(CommandHandler("reply", admin_reply))
-    
+
     # Callback queries (inline buttons)
     application.add_handler(CallbackQueryHandler(handle_menu_callbacks))
-    
+
     # Message handler for text (must be last to avoid catching commands)
     application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_message))
-    
+
     # Start polling
     logger.info("ShinaAdHelpBot is starting...")
     application.run_polling(allowed_updates=Update.ALL_TYPES)
